@@ -2,9 +2,8 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
-import "highlight.js/styles/github.css";
-
 type MarkdownRenderer = (markdown: string) => Promise<string>;
+type SanitizeSchema = import("hast-util-sanitize").Schema;
 
 let rendererPromise: Promise<MarkdownRenderer> | null = null;
 
@@ -14,79 +13,90 @@ const FALLBACK_ERROR_HTML =
 const FALLBACK_EMPTY_HTML =
   '<p class="text-muted-foreground">Start typing to see a formatted preview.</p>';
 
+const MERMAID_CODE_BLOCK_SELECTOR = "pre > code.language-mermaid";
+const HIGHLIGHT_CLASS_PATTERN = /^(language-[0-9a-z+-]+|hljs(?:-[\w-]+)?)$/i;
+
 const uniqueId = () => {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return crypto.randomUUID();
   }
+
   return Math.random().toString(36).slice(2);
 };
 
+const createSanitizeSchema = (schema: SanitizeSchema): SanitizeSchema => {
+  const attributes = schema.attributes ?? {};
+
+  return {
+    ...schema,
+    attributes: {
+      ...attributes,
+      code: [
+        ...(attributes.code ?? []),
+        ["className", HIGHLIGHT_CLASS_PATTERN],
+      ],
+      pre: [...(attributes.pre ?? []), ["className", HIGHLIGHT_CLASS_PATTERN]],
+      span: [...(attributes.span ?? []), ["className", /^hljs-[\w-]+$/i]],
+      div: [...(attributes.div ?? []), ["className", "mermaid-diagram"]],
+    },
+  };
+};
+
 async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
-  const [{ marked }, { default: mermaid }, { default: hljs }] =
-    await Promise.all([
-      import("marked"),
-      import("mermaid"),
-      import("highlight.js/lib/common"),
-    ]);
+  const [
+    { unified },
+    { default: remarkParse },
+    { default: remarkGfm },
+    { default: remarkRehype },
+    { default: rehypeRaw },
+    { default: rehypeSanitize, defaultSchema },
+    { default: rehypeHighlight },
+    { default: rehypeStringify },
+    { default: mermaid },
+    domPurifyModule,
+  ] = await Promise.all([
+    import("unified"),
+    import("remark-parse"),
+    import("remark-gfm"),
+    import("remark-rehype"),
+    import("rehype-raw"),
+    import("rehype-sanitize"),
+    import("rehype-highlight"),
+    import("rehype-stringify"),
+    import("mermaid"),
+    import("dompurify"),
+  ]);
+
+  const DOMPurify = domPurifyModule.default ?? domPurifyModule;
+  const markdownSanitizeSchema = createSanitizeSchema(defaultSchema);
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeRaw)
+    .use(rehypeHighlight)
+    .use(rehypeSanitize, markdownSanitizeSchema)
+    .use(rehypeStringify);
 
   mermaid.initialize({
     startOnLoad: false,
     theme: "default",
-    securityLevel: "loose",
+    securityLevel: "strict",
   });
 
-  const renderer = new marked.Renderer();
-  const originalCode = renderer.code.bind(renderer);
-
-  renderer.code = (code) => {
-    const { text, lang } = code;
-    const info = lang ?? "";
-    const rawLang = info.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? "";
-    const isSafeLang = /^[0-9a-z+-]+$/i.test(rawLang);
-    const language = isSafeLang ? rawLang : "";
-
-    if (language === "mermaid") {
-      return originalCode(code);
-    }
-
-    let highlighted = "";
-    let detectedLang = language;
-
-    try {
-      if (language && hljs.getLanguage(language)) {
-        highlighted = hljs.highlight(text, { language }).value;
-      } else {
-        const autoResult = hljs.highlightAuto(text);
-        highlighted = autoResult.value;
-        detectedLang = autoResult.language?.toLowerCase() ?? detectedLang;
-      }
-    } catch (error) {
-      console.error("Highlight error:", error);
-      return originalCode(code);
-    }
-
-    const classNames = ["hljs"];
-    if (detectedLang && /^[0-9a-z+-]+$/i.test(detectedLang)) {
-      classNames.push(`language-${detectedLang}`);
-    }
-
-    return `<pre><code class="${classNames.join(" ")}">${highlighted}</code></pre>`;
-  };
-
-  marked.use({ renderer, async: true, gfm: true });
-
   return async (markdown: string) => {
-    const parsedHtml = await marked.parse(markdown, { async: true });
+    const renderedFile = await processor.process(markdown);
     const tempDiv = document.createElement("div");
-    tempDiv.innerHTML = parsedHtml;
+    tempDiv.innerHTML = String(renderedFile);
 
     const codeBlocks = Array.from(
-      tempDiv.querySelectorAll<HTMLPreElement>("code.language-mermaid"),
+      tempDiv.querySelectorAll<HTMLElement>(MERMAID_CODE_BLOCK_SELECTOR),
     );
 
     await Promise.all(
       codeBlocks.map(async (codeBlock, index) => {
-        const mermaidCode = codeBlock.textContent ?? "";
+        const mermaidCode = codeBlock.textContent?.trim();
         if (!mermaidCode) {
           return;
         }
@@ -96,23 +106,28 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
             `mermaid-${index}-${uniqueId()}`,
             mermaidCode,
           );
+          const sanitizedSvg = DOMPurify.sanitize(svg, {
+            USE_PROFILES: { svg: true, svgFilters: true },
+          });
 
           const pre = codeBlock.parentElement;
           if (!pre) {
             return;
           }
 
-          const div = document.createElement("div");
-          div.className = "mermaid-diagram";
-          div.innerHTML = svg;
-          pre.replaceWith(div);
+          const wrapper = document.createElement("div");
+          wrapper.className = "mermaid-diagram";
+          wrapper.innerHTML = sanitizedSvg;
+          pre.replaceWith(wrapper);
         } catch (error) {
           console.error("Mermaid rendering error:", error);
         }
       }),
     );
 
-    return tempDiv.innerHTML;
+    return DOMPurify.sanitize(tempDiv.innerHTML, {
+      USE_PROFILES: { html: true, svg: true, svgFilters: true },
+    });
   };
 }
 

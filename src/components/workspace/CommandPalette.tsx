@@ -1,14 +1,136 @@
 "use client";
 
 import { Command } from "cmdk";
-import { FilePlus, Moon, PanelLeft, Search, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { FilePlus, Moon, PanelLeft, Search, Sun, Trash2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
-export function CommandPalette() {
-  const [open, setOpen] = useState(false);
+type CommandPaletteProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+const MODIFIER_DOUBLE_PRESS_MS = 350;
+
+export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+  const modifierPressRef = useRef<
+    { key: "Meta" | "Control"; at: number } | undefined
+  >(undefined);
+  const openRef = useRef(open);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    const isEditableElement = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) {
+        return false;
+      }
+
+      if (target.isContentEditable) {
+        return true;
+      }
+
+      const tagName = target.tagName;
+      if (
+        tagName === "INPUT" ||
+        tagName === "TEXTAREA" ||
+        tagName === "SELECT"
+      ) {
+        return true;
+      }
+
+      return Boolean(target.closest("[contenteditable='true']"));
+    };
+
+    const down = (event: KeyboardEvent) => {
+      const key = event.key;
+      const target = event.target;
+
+      if (target instanceof HTMLElement && target.closest("[cmdk-root]")) {
+        if (key === "Escape") {
+          onOpenChange(false);
+        }
+        return;
+      }
+
+      if (key === "Escape") {
+        onOpenChange(false);
+        return;
+      }
+
+      if (key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        onOpenChange(!openRef.current);
+        return;
+      }
+
+      const isBareModifierPress =
+        !event.repeat &&
+        !event.altKey &&
+        !event.shiftKey &&
+        (key === "Meta" || key === "Control");
+
+      if (!isBareModifierPress) {
+        if (key !== "Meta" && key !== "Control") {
+          modifierPressRef.current = undefined;
+        }
+        return;
+      }
+
+      if (isEditableElement(event.target)) {
+        modifierPressRef.current = undefined;
+        return;
+      }
+
+      const previous = modifierPressRef.current;
+      const now = Date.now();
+      if (
+        previous &&
+        previous.key === key &&
+        now - previous.at <= MODIFIER_DOUBLE_PRESS_MS
+      ) {
+        event.preventDefault();
+        modifierPressRef.current = undefined;
+        onOpenChange(true);
+        return;
+      }
+
+      modifierPressRef.current = { key, at: now };
+    };
+
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  if (!open) {
+    return null;
+  }
+
+  return <CommandPaletteDialog onOpenChange={onOpenChange} />;
+}
+
+type CommandPaletteDialogProps = {
+  onOpenChange: (open: boolean) => void;
+};
+
+function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
   const sessions = useWorkspaceStore((state) => state.sessions);
+  const sessionOrder = useWorkspaceStore((state) => state.sessionOrder);
   const currentSessionId = useWorkspaceStore((state) => state.currentSessionId);
   const setCurrentSessionId = useWorkspaceStore(
     (state) => state.setCurrentSessionId,
@@ -18,39 +140,44 @@ export function CommandPalette() {
   const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
   const isDarkMode = useWorkspaceStore((state) => state.isDarkMode);
   const setIsDarkMode = useWorkspaceStore((state) => state.setIsDarkMode);
-
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        setOpen((open) => !open);
-      }
-    };
-
-    document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
-  }, []);
+  const viewMode = useWorkspaceStore((state) => state.viewMode);
+  const setViewMode = useWorkspaceStore((state) => state.setViewMode);
+  const isPreviewFullWidth = useWorkspaceStore(
+    (state) => state.isPreviewFullWidth,
+  );
+  const setIsPreviewFullWidth = useWorkspaceStore(
+    (state) => state.setIsPreviewFullWidth,
+  );
+  const deleteSession = useWorkspaceStore((state) => state.deleteSession);
 
   const runCommand = (command: () => void) => {
-    setOpen(false);
+    onOpenChange(false);
     command();
   };
 
-  if (!open) return null;
+  const canDeleteSessions = sessionOrder.length > 1;
+
+  const handleDeleteCurrentSession = () => {
+    if (!canDeleteSessions) {
+      return;
+    }
+
+    const sessionName = sessions[currentSessionId]?.name ?? "current file";
+    const confirmed = window.confirm(`Delete "${sessionName}"?`);
+    if (!confirmed) {
+      return;
+    }
+
+    runCommand(() => deleteSession(currentSessionId));
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]">
-      {/* biome-ignore lint/a11y/useSemanticElements: backdrop needs to be a div for proper layering */}
-      <div
+      <button
+        type="button"
         className="fixed inset-0 bg-background/80 backdrop-blur-sm"
-        onClick={() => setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "Escape") {
-            setOpen(false);
-          }
-        }}
-        role="button"
-        tabIndex={0}
+        onClick={() => onOpenChange(false)}
+        aria-label="Close command palette"
       />
       <div className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl animate-in fade-in zoom-in-95 duration-100">
         <Command className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground">
@@ -70,20 +197,69 @@ export function CommandPalette() {
             </Command.Empty>
 
             <Command.Group heading="Files">
-              {Object.values(sessions).map((session) => (
-                <Command.Item
-                  key={session.id}
-                  onSelect={() => {
-                    runCommand(() => setCurrentSessionId(session.id));
-                  }}
-                  className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-                >
-                  <span className="mr-2">
-                    {session.id === currentSessionId ? "•" : " "}
-                  </span>
-                  {session.name}
-                </Command.Item>
-              ))}
+              {sessionOrder.map((sessionId) => {
+                const session = sessions[sessionId];
+                if (!session) {
+                  return null;
+                }
+
+                return (
+                  <Command.Item
+                    key={session.id}
+                    onSelect={() => {
+                      runCommand(() => setCurrentSessionId(session.id));
+                    }}
+                    className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                  >
+                    <span className="mr-2">
+                      {session.id === currentSessionId ? "•" : " "}
+                    </span>
+                    {session.name}
+                  </Command.Item>
+                );
+              })}
+            </Command.Group>
+
+            <Command.Group heading="Navigation & Layout">
+              <Command.Item
+                onSelect={() => runCommand(() => setViewMode("split"))}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground"
+              >
+                <span>Switch to Split View</span>
+                <span className="ml-auto text-xs tracking-widest text-muted-foreground">
+                  Alt+1
+                </span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => runCommand(() => setViewMode("editor"))}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground"
+              >
+                <span>Switch to Editor View</span>
+                <span className="ml-auto text-xs tracking-widest text-muted-foreground">
+                  Alt+2
+                </span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => runCommand(() => setViewMode("preview"))}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground"
+              >
+                <span>Switch to Preview View</span>
+                <span className="ml-auto text-xs tracking-widest text-muted-foreground">
+                  Alt+3
+                </span>
+              </Command.Item>
+              <Command.Item
+                disabled={viewMode !== "preview"}
+                onSelect={() =>
+                  runCommand(() => setIsPreviewFullWidth(!isPreviewFullWidth))
+                }
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+              >
+                <span>Toggle Preview Width</span>
+                <span className="ml-auto text-xs tracking-widest text-muted-foreground">
+                  F
+                </span>
+              </Command.Item>
             </Command.Group>
 
             <Command.Group heading="Actions">
@@ -94,7 +270,7 @@ export function CommandPalette() {
                 <FilePlus className="mr-2 h-4 w-4" />
                 <span>Create New File</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  ⌘N
+                  ⌘/Ctrl+N
                 </span>
               </Command.Item>
               <Command.Item
@@ -106,7 +282,7 @@ export function CommandPalette() {
                 <PanelLeft className="mr-2 h-4 w-4" />
                 <span>{isSidebarOpen ? "Close Sidebar" : "Open Sidebar"}</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  ⌘B
+                  ⌘/Ctrl+B
                 </span>
               </Command.Item>
               <Command.Item
@@ -119,6 +295,14 @@ export function CommandPalette() {
                   <Moon className="mr-2 h-4 w-4" />
                 )}
                 <span>Toggle Theme</span>
+              </Command.Item>
+              <Command.Item
+                disabled={!canDeleteSessions}
+                onSelect={handleDeleteCurrentSession}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                <span>Delete Current File</span>
               </Command.Item>
             </Command.Group>
           </Command.List>

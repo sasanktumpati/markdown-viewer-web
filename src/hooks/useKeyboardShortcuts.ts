@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+
 import type { ViewMode } from "@/store/useWorkspaceStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
@@ -13,60 +14,123 @@ export function useKeyboardShortcuts({
   currentViewMode,
   onToggleFullWidth,
 }: UseKeyboardShortcutsProps) {
-  const addSession = useWorkspaceStore((state) => state.addSession);
-  const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
-  const isSidebarOpen = useWorkspaceStore((state) => state.isSidebarOpen);
+  const currentViewModeRef = useRef(currentViewMode);
+  const onViewModeChangeRef = useRef(onViewModeChange);
+  const onToggleFullWidthRef = useRef(onToggleFullWidth);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // Toggle Sidebar: Cmd+B (or Ctrl+B)
-      if ((event.metaKey || event.ctrlKey) && event.key === "b") {
-        event.preventDefault();
-        setSidebarOpen(!isSidebarOpen);
+    currentViewModeRef.current = currentViewMode;
+    onViewModeChangeRef.current = onViewModeChange;
+    onToggleFullWidthRef.current = onToggleFullWidth;
+  }, [currentViewMode, onToggleFullWidth, onViewModeChange]);
+
+  useEffect(() => {
+    const isEditableElement = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) {
+        return false;
       }
 
-      // New File: Cmd+N (or Ctrl+N)
-      if ((event.metaKey || event.ctrlKey) && event.key === "n") {
-        event.preventDefault();
-        addSession();
+      if (target.isContentEditable) {
+        return true;
       }
 
-      // Cycle View Modes: Shift+Tab
-      if (event.shiftKey && event.key === "Tab") {
-        event.preventDefault();
-
-        const viewModesCycle: ViewMode[] = ["split", "editor", "preview"];
-        const currentIndex = viewModesCycle.indexOf(currentViewMode);
-        const nextIndex = (currentIndex + 1) % viewModesCycle.length;
-        const nextMode = viewModesCycle[nextIndex];
-
-        onViewModeChange(nextMode);
-      }
-
-      // Toggle Full Width Preview: F (only in preview mode)
+      const tagName = target.tagName;
       if (
-        (event.key === "f" || event.key === "F") &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !(event.target instanceof HTMLTextAreaElement) &&
-        !(event.target instanceof HTMLInputElement)
+        tagName === "INPUT" ||
+        tagName === "TEXTAREA" ||
+        tagName === "SELECT"
       ) {
-        if (currentViewMode === "preview" && onToggleFullWidth) {
+        return true;
+      }
+
+      return Boolean(target.closest("[contenteditable='true']"));
+    };
+
+    const isInsideCommandPalette = (target: EventTarget | null) =>
+      target instanceof HTMLElement && Boolean(target.closest("[cmdk-root]"));
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isInsideCommandPalette(event.target)) {
+        return;
+      }
+
+      const hasModifier = event.metaKey || event.ctrlKey;
+      const key = event.key.toLowerCase();
+
+      // Keep Cmd/Ctrl+K owned by command palette.
+      if (hasModifier && key === "k") {
+        return;
+      }
+
+      // Toggle Sidebar: Cmd/Ctrl+B
+      if (hasModifier && key === "b") {
+        event.preventDefault();
+        const state = useWorkspaceStore.getState();
+        state.setSidebarOpen(!state.isSidebarOpen);
+        return;
+      }
+
+      // New file: Cmd/Ctrl+N
+      if (hasModifier && key === "n") {
+        event.preventDefault();
+        useWorkspaceStore.getState().addSession();
+        return;
+      }
+
+      // View mode quick switch: Alt+1,2,3
+      if (
+        event.altKey &&
+        !hasModifier &&
+        !event.shiftKey &&
+        !isEditableElement(event.target) &&
+        key === "1"
+      ) {
+        event.preventDefault();
+        onViewModeChangeRef.current("split");
+        return;
+      }
+      if (
+        event.altKey &&
+        !hasModifier &&
+        !event.shiftKey &&
+        !isEditableElement(event.target) &&
+        key === "2"
+      ) {
+        event.preventDefault();
+        onViewModeChangeRef.current("editor");
+        return;
+      }
+      if (
+        event.altKey &&
+        !hasModifier &&
+        !event.shiftKey &&
+        !isEditableElement(event.target) &&
+        key === "3"
+      ) {
+        event.preventDefault();
+        onViewModeChangeRef.current("preview");
+        return;
+      }
+
+      // Toggle full width preview: F (preview mode only)
+      if (
+        key === "f" &&
+        !hasModifier &&
+        !event.altKey &&
+        !event.repeat &&
+        !isEditableElement(event.target)
+      ) {
+        if (
+          currentViewModeRef.current === "preview" &&
+          onToggleFullWidthRef.current
+        ) {
           event.preventDefault();
-          onToggleFullWidth();
+          onToggleFullWidthRef.current();
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    currentViewMode,
-    onViewModeChange,
-    onToggleFullWidth,
-    addSession,
-    isSidebarOpen,
-    setSidebarOpen,
-  ]);
+  }, []);
 }

@@ -1,14 +1,32 @@
 "use client";
-// biome-ignore assist/source/organizeImports: react-scan must load before react imports
-import { scan } from "react-scan";
-import { useEffect } from "react";
+
 import type { JSX } from "react";
+import { useEffect } from "react";
 
 export function ReactScan(): JSX.Element | null {
   useEffect(() => {
-    scan({
-      enabled: process.env.NODE_ENV === "development",
+    if (process.env.NODE_ENV !== "development") {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadReactScan = async () => {
+      const { scan } = await import("react-scan");
+      if (cancelled) {
+        return;
+      }
+
+      scan({ enabled: true });
+    };
+
+    loadReactScan().catch((error) => {
+      console.error("Failed to load react-scan:", error);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return null;

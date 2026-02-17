@@ -1,5 +1,7 @@
 "use client";
 
+import { PanelLeft, Search } from "lucide-react";
+
 import type { ViewMode } from "@/store/useWorkspaceStore";
 
 type WorkspaceHeaderProps = {
@@ -7,6 +9,9 @@ type WorkspaceHeaderProps = {
   onViewModeChange: (mode: ViewMode) => void;
   isDarkMode: boolean;
   onDarkModeToggle: () => void;
+  isSidebarOpen: boolean;
+  onSidebarToggle: () => void;
+  onOpenCommandPalette: () => void;
 };
 
 const VIEW_OPTIONS: Array<{ value: ViewMode; label: string }> = [
@@ -20,6 +25,9 @@ export function WorkspaceHeader({
   onViewModeChange,
   isDarkMode,
   onDarkModeToggle,
+  isSidebarOpen,
+  onSidebarToggle,
+  onOpenCommandPalette,
 }: WorkspaceHeaderProps) {
   return (
     <header className="flex flex-col items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
@@ -41,8 +49,30 @@ export function WorkspaceHeader({
       <div className="flex items-center gap-3">
         <button
           type="button"
+          onClick={onSidebarToggle}
+          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
+          title={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
+          aria-label={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
+        >
+          <span className="absolute inset-0 flex items-center justify-center">
+            <PanelLeft aria-hidden="true" className="h-[18px] w-[18px]" />
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
+          title="Open command palette (⌘/Ctrl+K or double ⌘/Ctrl)"
+          aria-label="Open command palette (⌘/Ctrl+K or double ⌘/Ctrl)"
+        >
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Search aria-hidden="true" className="h-[18px] w-[18px]" />
+          </span>
+        </button>
+        <button
+          type="button"
           onClick={onDarkModeToggle}
-          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground"
+          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
           title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
           aria-label={
             isDarkMode ? "Switch to light mode" : "Switch to dark mode"
@@ -71,6 +101,9 @@ export function WorkspaceHeader({
             );
           })}
         </nav>
+        <span className="hidden text-xs text-muted-foreground lg:inline">
+          ⌘/Ctrl+K or double ⌘/Ctrl · ⌘/Ctrl+N · ⌘/Ctrl+B · Alt+1/2/3
+        </span>
       </div>
     </header>
   );
