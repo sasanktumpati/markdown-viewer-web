@@ -4,7 +4,9 @@ import type {
   CSSProperties,
   ReactNode,
   PointerEvent as ReactPointerEvent,
+  Ref,
 } from "react";
+import { useCallback } from "react";
 
 type PreviewPaneProps = {
   html: string;
@@ -14,6 +16,7 @@ type PreviewPaneProps = {
   actions?: ReactNode;
   showResizeHandle?: boolean;
   onResizeHandleDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  contentRef?: Ref<HTMLDivElement>;
 };
 
 export function PreviewPane({
@@ -24,7 +27,24 @@ export function PreviewPane({
   actions,
   showResizeHandle,
   onResizeHandleDown,
+  contentRef,
 }: PreviewPaneProps) {
+  const assignContentRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!contentRef) {
+        return;
+      }
+
+      if (typeof contentRef === "function") {
+        contentRef(node);
+        return;
+      }
+
+      contentRef.current = node;
+    },
+    [contentRef],
+  );
+
   const containerClassName = [
     "flex min-h-0 flex-1 flex-col",
     showResizeHandle ? "relative" : undefined,
@@ -47,6 +67,7 @@ export function PreviewPane({
         </div>
       </div>
       <div
+        ref={assignContentRef}
         className="prose prose-neutral prose-sm max-w-none flex-1 overflow-auto px-3 py-3 leading-relaxed prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-pre:bg-muted sm:prose-base sm:px-4 sm:py-4"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: HTML is sanitized in useMarkdownRenderer
         dangerouslySetInnerHTML={{ __html: html }}

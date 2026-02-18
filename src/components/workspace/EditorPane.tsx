@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChangeEvent, CSSProperties, KeyboardEvent } from "react";
+import type { ChangeEvent, CSSProperties, KeyboardEvent, Ref } from "react";
 import { useCallback, useLayoutEffect, useRef } from "react";
 
 const INDENT_TOKEN = "  ";
@@ -225,6 +225,7 @@ type EditorPaneProps = {
   style?: CSSProperties;
   className?: string;
   textareaId?: string;
+  textareaRef?: Ref<HTMLTextAreaElement>;
 };
 
 export function EditorPane({
@@ -233,9 +234,28 @@ export function EditorPane({
   style,
   className,
   textareaId,
+  textareaRef,
 }: EditorPaneProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingSelectionRef = useRef<EditorSelection | null>(null);
+
+  const assignTextareaRef = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      internalTextareaRef.current = node;
+
+      if (!textareaRef) {
+        return;
+      }
+
+      if (typeof textareaRef === "function") {
+        textareaRef(node);
+        return;
+      }
+
+      textareaRef.current = node;
+    },
+    [textareaRef],
+  );
 
   const containerClassName = ["flex min-h-0 flex-1 flex-col", className]
     .filter(Boolean)
@@ -243,7 +263,7 @@ export function EditorPane({
 
   useLayoutEffect(() => {
     const pendingSelection = pendingSelectionRef.current;
-    const textarea = textareaRef.current;
+    const textarea = internalTextareaRef.current;
 
     if (!pendingSelection || !textarea) {
       return;
@@ -315,7 +335,7 @@ export function EditorPane({
         </h2>
       </div>
       <textarea
-        ref={textareaRef}
+        ref={assignTextareaRef}
         id={textareaId}
         aria-label="Markdown editor"
         value={value}
