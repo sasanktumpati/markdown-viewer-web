@@ -32,6 +32,9 @@ const DESKTOP_MIN_HEIGHT = "65vh";
 const PREVIEW_MIN_WIDTH = "280px";
 const PREVIEW_MAX_WIDTH = "960px";
 const PREVIEW_WIDTH_KEYBOARD_STEP = 0.05;
+const PREVIEW_WIDTH_LARGE_KEYBOARD_STEP = 0.1;
+const DEFAULT_SPLIT_RATIO = 0.5;
+const DEFAULT_PREVIEW_WIDTH_RATIO = 0.7;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -269,6 +272,10 @@ export default function MarkdownPreview() {
       nextRatio = MIN_PREVIEW_WIDTH_RATIO;
     } else if (event.key === "End") {
       nextRatio = MAX_PREVIEW_WIDTH_RATIO;
+    } else if (event.key === "PageUp") {
+      nextRatio = previewWidthRatio - PREVIEW_WIDTH_LARGE_KEYBOARD_STEP;
+    } else if (event.key === "PageDown") {
+      nextRatio = previewWidthRatio + PREVIEW_WIDTH_LARGE_KEYBOARD_STEP;
     } else {
       return;
     }
@@ -314,6 +321,7 @@ export default function MarkdownPreview() {
               previewActions={exportActions}
               onResizeHandleDown={startSplitResize}
               onSplitRatioChange={setSplitRatio}
+              onSplitRatioReset={() => setSplitRatio(DEFAULT_SPLIT_RATIO)}
             />
           )}
 
@@ -345,7 +353,11 @@ export default function MarkdownPreview() {
                 showResizeHandle={!isPreviewFullWidth && !isMobile}
                 onResizeHandleDown={startPreviewResize}
                 onResizeHandleKeyDown={handlePreviewResizeKeyDown}
+                onResizeHandleDoubleClick={() =>
+                  setPreviewWidthRatio(DEFAULT_PREVIEW_WIDTH_RATIO)
+                }
                 resizeHandleLabel="Resize preview width"
+                resizeHandleTitle="Resize preview width (Arrow keys, Home/End, PageUp/PageDown, double-click to reset)"
               />
             </div>
           )}

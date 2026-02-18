@@ -19,8 +19,10 @@ type PreviewPaneProps = {
   showResizeHandle?: boolean;
   onResizeHandleDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onResizeHandleKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  onResizeHandleDoubleClick?: () => void;
   contentRef?: Ref<HTMLDivElement>;
   resizeHandleLabel?: string;
+  resizeHandleTitle?: string;
 };
 
 export function PreviewPane({
@@ -32,8 +34,10 @@ export function PreviewPane({
   showResizeHandle,
   onResizeHandleDown,
   onResizeHandleKeyDown,
+  onResizeHandleDoubleClick,
   contentRef,
   resizeHandleLabel,
+  resizeHandleTitle,
 }: PreviewPaneProps) {
   const assignContentRef = useMergedRefs(contentRef);
 
@@ -69,8 +73,10 @@ export function PreviewPane({
           type="button"
           onPointerDown={onResizeHandleDown}
           onKeyDown={onResizeHandleKeyDown}
+          onDoubleClick={onResizeHandleDoubleClick}
           className="absolute inset-y-0 right-0 w-2 cursor-col-resize select-none touch-none border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={resizeHandleLabel}
+          title={resizeHandleTitle}
         >
           <span className="absolute inset-y-0 left-1/2 -ml-px w-px bg-border" />
         </button>

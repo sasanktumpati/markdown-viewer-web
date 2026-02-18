@@ -14,6 +14,7 @@ import { MAX_SPLIT_RATIO, MIN_SPLIT_RATIO } from "@/hooks/usePointerResize";
 import { useSplitScrollSync } from "@/hooks/useSplitScrollSync";
 
 const SPLIT_RATIO_KEYBOARD_STEP = 0.05;
+const SPLIT_RATIO_LARGE_KEYBOARD_STEP = 0.1;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -28,6 +29,7 @@ type SplitViewProps = {
   previewActions?: ReactNode;
   onResizeHandleDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onSplitRatioChange: (value: number) => void;
+  onSplitRatioReset: () => void;
 };
 
 export function SplitView({
@@ -40,6 +42,7 @@ export function SplitView({
   previewActions,
   onResizeHandleDown,
   onSplitRatioChange,
+  onSplitRatioReset,
 }: SplitViewProps) {
   const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
@@ -65,6 +68,10 @@ export function SplitView({
         nextRatio = MIN_SPLIT_RATIO;
       } else if (event.key === "End") {
         nextRatio = MAX_SPLIT_RATIO;
+      } else if (event.key === "PageUp") {
+        nextRatio = splitRatio - SPLIT_RATIO_LARGE_KEYBOARD_STEP;
+      } else if (event.key === "PageDown") {
+        nextRatio = splitRatio + SPLIT_RATIO_LARGE_KEYBOARD_STEP;
       } else {
         return;
       }
@@ -129,8 +136,10 @@ export function SplitView({
         type="button"
         onPointerDown={onResizeHandleDown}
         onKeyDown={handleSplitResizeKeyDown}
+        onDoubleClick={onSplitRatioReset}
         className="relative select-none touch-none border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Resize editor and preview panes"
+        title="Resize panes (Arrow keys, Home/End, PageUp/PageDown, double-click to reset)"
         style={{
           flex: "0 0 auto",
           width: isMobile ? "100%" : "8px",
