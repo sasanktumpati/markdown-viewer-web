@@ -133,6 +133,8 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
   const alt = isMac ? "⌥" : "Alt+";
+  const shift = isMac ? "⇧" : "Shift+";
+  const newFileShortcut = `${alt}${shift}N`;
 
   const sessions = useWorkspaceStore((state) => state.sessions);
   const sessionOrder = useWorkspaceStore((state) => state.sessionOrder);
@@ -275,7 +277,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
                 <FilePlus className="mr-2 h-4 w-4" />
                 <span>Create New File</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  {alt}{mod}N
+                  {newFileShortcut}
                 </span>
               </Command.Item>
               <Command.Item

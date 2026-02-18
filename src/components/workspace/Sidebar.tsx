@@ -10,7 +10,7 @@ import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 export function Sidebar() {
   const isMac = useIsMac();
-  const mod = isMac ? "⌘" : "Ctrl+";
+  const newFileShortcut = isMac ? "⌥⇧N" : "Alt+Shift+N";
 
   const isSidebarOpen = useWorkspaceStore((state) => state.isSidebarOpen);
   const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
@@ -139,7 +139,7 @@ export function Sidebar() {
             type="button"
             onClick={handleCreateSession}
             className="flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
-            title={`New file (${isMac ? "⌥⌘" : "Ctrl+Alt+"}N)`}
+            title={`New file (${newFileShortcut})`}
             aria-label="New file"
           >
             <FilePlus size={14} />

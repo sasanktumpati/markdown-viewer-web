@@ -28,7 +28,11 @@ export function WorkspaceHeader({
   const mod = isMac ? "⌘" : "Ctrl+";
   const alt = isMac ? "⌥" : "Alt+";
 
-  const viewOptions: Array<{ value: ViewMode; label: string; shortcut: string }> = [
+  const viewOptions: Array<{
+    value: ViewMode;
+    label: string;
+    shortcut: string;
+  }> = [
     { value: "split", label: "Split", shortcut: `${alt}1` },
     { value: "editor", label: "Editor", shortcut: `${alt}2` },
     { value: "preview", label: "Preview", shortcut: `${alt}3` },
@@ -83,9 +87,7 @@ export function WorkspaceHeader({
         onClick={onDarkModeToggle}
         className="relative flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
         title={isDarkMode ? "Light mode" : "Dark mode"}
-        aria-label={
-          isDarkMode ? "Switch to light mode" : "Switch to dark mode"
-        }
+        aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
       >
         <span className="flex items-center justify-center transition-all duration-200">
           {isDarkMode ? <MoonIcon /> : <SunIcon />}

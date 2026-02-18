@@ -50,6 +50,10 @@ export function useKeyboardShortcuts({
       target instanceof HTMLElement && Boolean(target.closest("[cmdk-root]"));
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+
       if (isInsideCommandPalette(event.target)) {
         return;
       }
@@ -70,8 +74,14 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // New file: Alt+Cmd/Ctrl+N
-      if (hasModifier && event.altKey && key === "n") {
+      // New file: Alt+Shift+N
+      if (
+        key === "n" &&
+        event.altKey &&
+        event.shiftKey &&
+        !hasModifier &&
+        !isEditableElement(event.target)
+      ) {
         event.preventDefault();
         useWorkspaceStore.getState().addSession();
         return;
