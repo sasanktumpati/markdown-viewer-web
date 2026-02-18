@@ -11,6 +11,8 @@ import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 type CommandPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onExportHtml: () => void;
+  onExportPdf: () => void;
 };
 
 const MODIFIER_DOUBLE_PRESS_MS = 350;
@@ -42,7 +44,12 @@ const getFocusableElements = (container: HTMLElement) =>
     return element.offsetParent !== null || element === document.activeElement;
   });
 
-export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+export function CommandPalette({
+  open,
+  onOpenChange,
+  onExportHtml,
+  onExportPdf,
+}: CommandPaletteProps) {
   const modifierPressRef = useRef<
     { key: "Meta" | "Control"; at: number } | undefined
   >(undefined);
@@ -167,14 +174,26 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     return null;
   }
 
-  return <CommandPaletteDialog onOpenChange={onOpenChange} />;
+  return (
+    <CommandPaletteDialog
+      onOpenChange={onOpenChange}
+      onExportHtml={onExportHtml}
+      onExportPdf={onExportPdf}
+    />
+  );
 }
 
 type CommandPaletteDialogProps = {
   onOpenChange: (open: boolean) => void;
+  onExportHtml: () => void;
+  onExportPdf: () => void;
 };
 
-function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
+function CommandPaletteDialog({
+  onOpenChange,
+  onExportHtml,
+  onExportPdf,
+}: CommandPaletteDialogProps) {
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl+";
   const alt = isMac ? "⌥" : "Alt+";
@@ -376,6 +395,18 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
                   {newFileShortcut}
                 </span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => runCommand(onExportHtml)}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground"
+              >
+                <span>Export Rendered HTML</span>
+              </Command.Item>
+              <Command.Item
+                onSelect={() => runCommand(onExportPdf)}
+                className="relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accent aria-selected:text-accent-foreground"
+              >
+                <span>Export Rendered PDF</span>
               </Command.Item>
               <Command.Item
                 onSelect={() =>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CommandPalette } from "@/components/workspace/CommandPalette";
 import { EditorPane } from "@/components/workspace/EditorPane";
@@ -22,6 +22,10 @@ import {
   WORKSPACE_STORAGE_STORE_NAME,
 } from "@/store/createIndexedDBStateStorage";
 import { STORAGE_KEY, useWorkspaceStore } from "@/store/useWorkspaceStore";
+import {
+  downloadRenderedHtml,
+  exportRenderedPdf,
+} from "@/utils/renderedExport";
 
 const MOBILE_MIN_HEIGHT = "calc(100vh - 180px)";
 const DESKTOP_MIN_HEIGHT = "65vh";
@@ -35,6 +39,9 @@ const clamp = (value: number, min: number, max: number) =>
 export default function MarkdownPreview() {
   const markdown = useWorkspaceStore(
     (state) => state.sessions[state.currentSessionId]?.content || "",
+  );
+  const currentSessionName = useWorkspaceStore(
+    (state) => state.sessions[state.currentSessionId]?.name || "Untitled",
   );
   const setMarkdown = useWorkspaceStore((state) => state.setMarkdown);
   const viewMode = useWorkspaceStore((state) => state.viewMode);
@@ -214,6 +221,41 @@ export default function MarkdownPreview() {
     setIsDarkMode(!isDarkMode);
   };
 
+  const handleExportHtml = useCallback(() => {
+    downloadRenderedHtml({
+      html: fallbackHtml,
+      documentTitle: currentSessionName,
+      isDarkMode,
+      fileNameBase: currentSessionName,
+    });
+  }, [currentSessionName, fallbackHtml, isDarkMode]);
+
+  const handleExportPdf = useCallback(() => {
+    const openedPrintView = exportRenderedPdf({
+      html: fallbackHtml,
+      documentTitle: currentSessionName,
+    });
+
+    if (!openedPrintView) {
+      downloadRenderedHtml({
+        html: fallbackHtml,
+        documentTitle: currentSessionName,
+        isDarkMode,
+        fileNameBase: currentSessionName,
+      });
+    }
+  }, [currentSessionName, fallbackHtml, isDarkMode]);
+
+  const exportActions = useMemo(
+    () => (
+      <ExportActions
+        onExportHtml={handleExportHtml}
+        onExportPdf={handleExportPdf}
+      />
+    ),
+    [handleExportHtml, handleExportPdf],
+  );
+
   const handlePreviewResizeKeyDown = (
     event: ReactKeyboardEvent<HTMLElement>,
   ) => {
@@ -243,6 +285,8 @@ export default function MarkdownPreview() {
       <CommandPalette
         open={isCommandPaletteOpen}
         onOpenChange={setIsCommandPaletteOpen}
+        onExportHtml={handleExportHtml}
+        onExportPdf={handleExportPdf}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <WorkspaceHeader
@@ -267,6 +311,7 @@ export default function MarkdownPreview() {
               onMarkdownChange={setMarkdown}
               previewHtml={fallbackHtml}
               isRendering={isRendering}
+              previewActions={exportActions}
               onResizeHandleDown={startSplitResize}
               onSplitRatioChange={setSplitRatio}
             />
@@ -291,7 +336,12 @@ export default function MarkdownPreview() {
                 isRendering={isRendering}
                 style={previewStyle}
                 className={isPreviewFullWidth ? "" : "border border-border"}
-                actions={previewActions}
+                actions={
+                  <>
+                    {exportActions}
+                    {previewActions}
+                  </>
+                }
                 showResizeHandle={!isPreviewFullWidth && !isMobile}
                 onResizeHandleDown={startPreviewResize}
                 onResizeHandleKeyDown={handlePreviewResizeKeyDown}
@@ -336,6 +386,36 @@ function PreviewWidthToggle({
 type IconProps = {
   title: string;
 };
+
+type ExportActionsProps = {
+  onExportHtml: () => void;
+  onExportPdf: () => void;
+};
+
+function ExportActions({ onExportHtml, onExportPdf }: ExportActionsProps) {
+  return (
+    <div className="flex items-center gap-1 sm:gap-2">
+      <button
+        type="button"
+        onClick={onExportHtml}
+        className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+        title="Export rendered output as HTML"
+        aria-label="Export rendered output as HTML"
+      >
+        HTML
+      </button>
+      <button
+        type="button"
+        onClick={onExportPdf}
+        className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+        title="Export rendered output as PDF"
+        aria-label="Export rendered output as PDF"
+      >
+        PDF
+      </button>
+    </div>
+  );
+}
 
 function ExpandIcon({ title }: IconProps) {
   return (

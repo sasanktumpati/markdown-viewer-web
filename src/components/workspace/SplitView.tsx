@@ -3,6 +3,7 @@
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useCallback, useRef } from "react";
@@ -24,6 +25,7 @@ type SplitViewProps = {
   onMarkdownChange: (value: string) => void;
   previewHtml: string;
   isRendering: boolean;
+  previewActions?: ReactNode;
   onResizeHandleDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onSplitRatioChange: (value: number) => void;
 };
@@ -35,6 +37,7 @@ export function SplitView({
   onMarkdownChange,
   previewHtml,
   isRendering,
+  previewActions,
   onResizeHandleDown,
   onSplitRatioChange,
 }: SplitViewProps) {
@@ -150,6 +153,7 @@ export function SplitView({
       <PreviewPane
         html={previewHtml}
         isRendering={isRendering}
+        actions={previewActions}
         style={previewStyle}
         className="min-w-0"
         contentRef={previewScrollRef}
