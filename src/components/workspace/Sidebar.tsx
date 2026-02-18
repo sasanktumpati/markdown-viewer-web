@@ -1,13 +1,17 @@
 "use client";
 
 import { clsx } from "clsx";
-import { FilePenLine, FilePlus, PanelLeftClose, Trash2 } from "lucide-react";
+import { FilePenLine, FilePlus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 
+import { useIsMac } from "@/hooks/usePlatform";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 export function Sidebar() {
+  const isMac = useIsMac();
+  const mod = isMac ? "⌘" : "Ctrl+";
+
   const isSidebarOpen = useWorkspaceStore((state) => state.isSidebarOpen);
   const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
   const sessionOrder = useWorkspaceStore((state) => state.sessionOrder);
@@ -111,53 +115,46 @@ export function Sidebar() {
       {isMobile && (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-background/70 backdrop-blur-[1px]"
+          className="fixed inset-0 z-40 bg-background/70 backdrop-blur-[2px]"
           onClick={() => setSidebarOpen(false)}
           aria-label="Close sidebar"
         />
       )}
       <aside
         className={twMerge(
-          "flex flex-col border-r border-border bg-card transition-all duration-300 ease-in-out",
+          "flex shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground",
           isMobile
-            ? "fixed inset-y-0 left-0 z-50 w-3/4 shadow-2xl"
-            : "relative h-full w-64",
+            ? "fixed inset-y-0 left-0 z-50 w-3/4 max-w-[280px] shadow-2xl"
+            : "relative h-full w-56",
         )}
       >
-        <div className="flex items-center justify-between border-b border-border p-3">
-          <span className="text-sm font-semibold text-muted-foreground">
-            FILES
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3">
+          <span className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+            Files
+            <span className="ml-1.5 text-[10px] tabular-nums opacity-60">
+              {sessionOrder.length}
+            </span>
           </span>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={handleCreateSession}
-              className="touch-manipulation rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              title="New file (⌘/Ctrl+N)"
-              aria-label="New file (⌘/Ctrl+N)"
-            >
-              <FilePlus size={18} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(false)}
-              className="touch-manipulation rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              title="Close sidebar (⌘/Ctrl+B)"
-              aria-label="Close sidebar (⌘/Ctrl+B)"
-            >
-              <PanelLeftClose size={18} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleCreateSession}
+            className="flex h-6 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+            title={`New file (${isMac ? "⌥⌘" : "Ctrl+Alt+"}N)`}
+            aria-label="New file"
+          >
+            <FilePlus size={14} />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
-          <ul className="space-y-1">
+        <div className="flex-1 overflow-y-auto py-1">
+          <ul>
             {sessionOrder.map((sessionId) => {
               const isEditing = editingId === sessionId;
+              const isActive = currentSessionId === sessionId;
               return (
                 <li key={sessionId}>
                   {isEditing ? (
-                    <div className="px-2 py-1">
+                    <div className="px-2 py-0.5">
                       <input
                         ref={editInputRef}
                         type="text"
@@ -165,16 +162,16 @@ export function Sidebar() {
                         onChange={(e) => setEditName(e.target.value)}
                         onBlur={handleRenameSave}
                         onKeyDown={handleKeyDown}
-                        className="w-full rounded-md border border-primary bg-background px-2 py-1 text-sm outline-none"
+                        className="w-full border border-primary bg-background px-2 py-1 text-[12px] outline-none"
                       />
                     </div>
                   ) : (
                     <div
                       className={clsx(
-                        "group flex items-center gap-1 rounded-md transition-colors",
-                        currentSessionId === sessionId
-                          ? "bg-primary/10 text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        "group flex items-center transition-colors",
+                        isActive
+                          ? "border-l-2 border-l-foreground bg-sidebar-accent text-sidebar-foreground"
+                          : "border-l-2 border-l-transparent text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
                       )}
                     >
                       <button
@@ -186,17 +183,17 @@ export function Sidebar() {
                           }
                         }}
                         className={clsx(
-                          "min-w-0 flex-1 truncate px-2 py-2 text-left text-sm",
-                          currentSessionId === sessionId && "font-medium",
+                          "min-w-0 flex-1 truncate px-2.5 py-1.5 text-left text-[12px]",
+                          isActive && "font-medium",
                         )}
-                        aria-current={currentSessionId === sessionId}
+                        aria-current={isActive}
                       >
                         <SidebarSessionName sessionId={sessionId} />
                       </button>
                       <div
                         className={clsx(
-                          "mr-1 flex items-center gap-0.5 transition-opacity",
-                          isMobile || currentSessionId === sessionId
+                          "mr-1 flex items-center gap-px transition-opacity",
+                          isMobile || isActive
                             ? "opacity-100"
                             : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
                         )}
@@ -204,11 +201,11 @@ export function Sidebar() {
                         <button
                           type="button"
                           onClick={() => handleRenameStartById(sessionId)}
-                          className="touch-manipulation rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          className="flex h-5 w-5 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
                           title="Rename file"
                           aria-label="Rename file"
                         >
-                          <FilePenLine size={13} />
+                          <FilePenLine size={11} />
                         </button>
                         <button
                           type="button"
@@ -216,13 +213,13 @@ export function Sidebar() {
                             handleDeleteSession(event, sessionId)
                           }
                           className={clsx(
-                            "touch-manipulation rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                            "flex h-5 w-5 items-center justify-center text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation",
                             !canDeleteSessions && "hidden",
                           )}
                           title="Delete file"
                           aria-label="Delete file"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={11} />
                         </button>
                       </div>
                     </div>

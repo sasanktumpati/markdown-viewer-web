@@ -70,46 +70,37 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // New file: Cmd/Ctrl+N
-      if (hasModifier && key === "n") {
+      // New file: Alt+Cmd/Ctrl+N
+      if (hasModifier && event.altKey && key === "n") {
         event.preventDefault();
         useWorkspaceStore.getState().addSession();
         return;
       }
 
-      // View mode quick switch: Alt+1,2,3
+      // View mode quick switch: Option/Alt+1,2,3
+      // Use event.code because Option+number on Mac produces special characters
       if (
         event.altKey &&
         !hasModifier &&
         !event.shiftKey &&
-        !isEditableElement(event.target) &&
-        key === "1"
+        !isEditableElement(event.target)
       ) {
-        event.preventDefault();
-        onViewModeChangeRef.current("split");
-        return;
-      }
-      if (
-        event.altKey &&
-        !hasModifier &&
-        !event.shiftKey &&
-        !isEditableElement(event.target) &&
-        key === "2"
-      ) {
-        event.preventDefault();
-        onViewModeChangeRef.current("editor");
-        return;
-      }
-      if (
-        event.altKey &&
-        !hasModifier &&
-        !event.shiftKey &&
-        !isEditableElement(event.target) &&
-        key === "3"
-      ) {
-        event.preventDefault();
-        onViewModeChangeRef.current("preview");
-        return;
+        const code = event.code;
+        if (code === "Digit1") {
+          event.preventDefault();
+          onViewModeChangeRef.current("split");
+          return;
+        }
+        if (code === "Digit2") {
+          event.preventDefault();
+          onViewModeChangeRef.current("editor");
+          return;
+        }
+        if (code === "Digit3") {
+          event.preventDefault();
+          onViewModeChangeRef.current("preview");
+          return;
+        }
       }
 
       // Toggle full width preview: F (preview mode only)

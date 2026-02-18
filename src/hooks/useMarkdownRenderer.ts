@@ -42,6 +42,10 @@ const createSanitizeSchema = (schema: SanitizeSchema): SanitizeSchema => {
   };
 };
 
+const isDarkMode = () =>
+  typeof document !== "undefined" &&
+  document.documentElement.classList.contains("dark");
+
 async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
   const [
     { unified },
@@ -75,17 +79,24 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
-    .use(rehypeHighlight)
+    .use(rehypeHighlight, { plainText: ["mermaid"] })
     .use(rehypeSanitize, markdownSanitizeSchema)
     .use(rehypeStringify);
 
   mermaid.initialize({
     startOnLoad: false,
-    theme: "default",
+    theme: isDarkMode() ? "dark" : "default",
     securityLevel: "strict",
   });
 
   return async (markdown: string) => {
+    const dark = isDarkMode();
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: dark ? "dark" : "default",
+      securityLevel: "strict",
+    });
+
     const renderedFile = await processor.process(markdown);
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = String(renderedFile);
@@ -108,6 +119,7 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
           );
           const sanitizedSvg = DOMPurify.sanitize(svg, {
             USE_PROFILES: { svg: true, svgFilters: true },
+            ADD_TAGS: ["style", "foreignObject"],
           });
 
           const pre = codeBlock.parentElement;
@@ -127,6 +139,8 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
 
     return DOMPurify.sanitize(tempDiv.innerHTML, {
       USE_PROFILES: { html: true, svg: true, svgFilters: true },
+      ADD_TAGS: ["style", "foreignObject"],
+      FORCE_BODY: true,
     });
   };
 }

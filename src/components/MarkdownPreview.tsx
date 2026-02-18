@@ -204,13 +204,13 @@ export default function MarkdownPreview() {
   };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
       <Sidebar />
       <CommandPalette
         open={isCommandPaletteOpen}
         onOpenChange={setIsCommandPaletteOpen}
       />
-      <div className="mx-auto flex min-h-screen w-full min-w-0 max-w-7xl flex-1 flex-col gap-3 px-3 py-4 sm:gap-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
+      <div className="flex min-w-0 flex-1 flex-col">
         <WorkspaceHeader
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -223,7 +223,7 @@ export default function MarkdownPreview() {
 
         <main
           ref={containerRef}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           {viewMode === "split" && (
             <SplitView

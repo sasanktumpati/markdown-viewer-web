@@ -4,6 +4,7 @@ import { Command } from "cmdk";
 import { FilePlus, Moon, PanelLeft, Search, Sun, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { useIsMac } from "@/hooks/usePlatform";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 type CommandPaletteProps = {
@@ -129,6 +130,10 @@ type CommandPaletteDialogProps = {
 };
 
 function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
+  const isMac = useIsMac();
+  const mod = isMac ? "⌘" : "Ctrl+";
+  const alt = isMac ? "⌥" : "Alt+";
+
   const sessions = useWorkspaceStore((state) => state.sessions);
   const sessionOrder = useWorkspaceStore((state) => state.sessionOrder);
   const currentSessionId = useWorkspaceStore((state) => state.currentSessionId);
@@ -227,7 +232,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
               >
                 <span>Switch to Split View</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  Alt+1
+                  {alt}1
                 </span>
               </Command.Item>
               <Command.Item
@@ -236,7 +241,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
               >
                 <span>Switch to Editor View</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  Alt+2
+                  {alt}2
                 </span>
               </Command.Item>
               <Command.Item
@@ -245,7 +250,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
               >
                 <span>Switch to Preview View</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  Alt+3
+                  {alt}3
                 </span>
               </Command.Item>
               <Command.Item
@@ -270,7 +275,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
                 <FilePlus className="mr-2 h-4 w-4" />
                 <span>Create New File</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  ⌘/Ctrl+N
+                  {alt}{mod}N
                 </span>
               </Command.Item>
               <Command.Item
@@ -282,7 +287,7 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
                 <PanelLeft className="mr-2 h-4 w-4" />
                 <span>{isSidebarOpen ? "Close Sidebar" : "Open Sidebar"}</span>
                 <span className="ml-auto text-xs tracking-widest text-muted-foreground">
-                  ⌘/Ctrl+B
+                  {mod}B
                 </span>
               </Command.Item>
               <Command.Item

@@ -2,6 +2,7 @@
 
 import { PanelLeft, Search } from "lucide-react";
 
+import { useIsMac } from "@/hooks/usePlatform";
 import type { ViewMode } from "@/store/useWorkspaceStore";
 
 type WorkspaceHeaderProps = {
@@ -14,12 +15,6 @@ type WorkspaceHeaderProps = {
   onOpenCommandPalette: () => void;
 };
 
-const VIEW_OPTIONS: Array<{ value: ViewMode; label: string }> = [
-  { value: "split", label: "Split" },
-  { value: "editor", label: "Editor" },
-  { value: "preview", label: "Preview" },
-];
-
 export function WorkspaceHeader({
   viewMode,
   onViewModeChange,
@@ -29,82 +24,96 @@ export function WorkspaceHeader({
   onSidebarToggle,
   onOpenCommandPalette,
 }: WorkspaceHeaderProps) {
+  const isMac = useIsMac();
+  const mod = isMac ? "⌘" : "Ctrl+";
+  const alt = isMac ? "⌥" : "Alt+";
+
+  const viewOptions: Array<{ value: ViewMode; label: string; shortcut: string }> = [
+    { value: "split", label: "Split", shortcut: `${alt}1` },
+    { value: "editor", label: "Editor", shortcut: `${alt}2` },
+    { value: "preview", label: "Preview", shortcut: `${alt}3` },
+  ];
+
   return (
-    <header className="flex flex-col items-start gap-3 rounded-[var(--radius-lg)] border border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-      <div className="flex items-center gap-3">
-        <h1 className="text-sm font-semibold uppercase tracking-[var(--tracking-normal)] text-muted-foreground">
-          Markdown Workspace
-        </h1>
+    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-card px-2 sm:px-3">
+      <button
+        type="button"
+        onClick={onSidebarToggle}
+        className={`relative flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation ${isSidebarOpen ? "text-foreground" : ""}`}
+        title={`${isSidebarOpen ? "Close" : "Open"} sidebar (${mod}B)`}
+        aria-label={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
+      >
+        <PanelLeft aria-hidden="true" className="h-4 w-4" />
+      </button>
+
+      <div className="flex items-center gap-2">
+        <span className="hidden text-[11px] font-medium uppercase tracking-widest text-muted-foreground sm:inline">
+          md workspace
+        </span>
         <a
           href="https://github.com/sasanktumpati/markdown-viewer-web"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-muted-foreground transition-colors hover:text-foreground"
+          className="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
           title="View source on GitHub"
           aria-label="View source on GitHub"
         >
           <GitHubIcon />
         </a>
       </div>
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onSidebarToggle}
-          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
-          title={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
-          aria-label={isSidebarOpen ? "Close sidebar" : "Open sidebar"}
-        >
-          <span className="absolute inset-0 flex items-center justify-center">
-            <PanelLeft aria-hidden="true" className="h-[18px] w-[18px]" />
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onOpenCommandPalette}
-          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
-          title="Open command palette (⌘/Ctrl+K or double ⌘/Ctrl)"
-          aria-label="Open command palette (⌘/Ctrl+K or double ⌘/Ctrl)"
-        >
-          <span className="absolute inset-0 flex items-center justify-center">
-            <Search aria-hidden="true" className="h-[18px] w-[18px]" />
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onDarkModeToggle}
-          className="group relative h-9 w-9 rounded-[var(--radius-lg)] border border-border bg-background text-muted-foreground transition-all hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background touch-manipulation"
-          title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-          aria-label={
-            isDarkMode ? "Switch to light mode" : "Switch to dark mode"
-          }
-        >
-          <span className="absolute inset-0 flex items-center justify-center transition-all duration-300">
-            {isDarkMode ? <MoonIcon /> : <SunIcon />}
-          </span>
-        </button>
-        <nav className="flex w-full overflow-hidden rounded-[var(--radius-lg)] border border-border sm:w-auto">
-          {VIEW_OPTIONS.map((mode) => {
-            const isActive = mode.value === viewMode;
-            return (
-              <button
-                key={mode.value}
-                type="button"
-                onClick={() => onViewModeChange(mode.value)}
-                className={`flex-1 px-3 py-2 text-sm transition-colors sm:flex-none ${
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
-        </nav>
-        <span className="hidden text-xs text-muted-foreground lg:inline">
-          ⌘/Ctrl+K or double ⌘/Ctrl · ⌘/Ctrl+N · ⌘/Ctrl+B · Alt+1/2/3
+
+      <div className="flex-1" />
+
+      <button
+        type="button"
+        onClick={onOpenCommandPalette}
+        className="flex h-7 items-center gap-1.5 border border-border px-2 text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+        title={`Command palette (${mod}K)`}
+        aria-label="Open command palette"
+      >
+        <Search aria-hidden="true" className="h-3 w-3" />
+        <span className="hidden text-[11px] sm:inline">Search</span>
+        <kbd className="ml-0.5 hidden border border-border px-1 py-px text-[10px] leading-none text-muted-foreground sm:inline">
+          {mod}K
+        </kbd>
+      </button>
+
+      <button
+        type="button"
+        onClick={onDarkModeToggle}
+        className="relative flex h-7 w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch-manipulation"
+        title={isDarkMode ? "Light mode" : "Dark mode"}
+        aria-label={
+          isDarkMode ? "Switch to light mode" : "Switch to dark mode"
+        }
+      >
+        <span className="flex items-center justify-center transition-all duration-200">
+          {isDarkMode ? <MoonIcon /> : <SunIcon />}
         </span>
-      </div>
+      </button>
+
+      <div className="hidden h-4 w-px bg-border sm:block" />
+
+      <nav className="flex overflow-hidden border border-border">
+        {viewOptions.map((mode) => {
+          const isActive = mode.value === viewMode;
+          return (
+            <button
+              key={mode.value}
+              type="button"
+              onClick={() => onViewModeChange(mode.value)}
+              className={`px-2 py-1 text-[11px] transition-colors ${
+                isActive
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              title={`${mode.label} view (${mode.shortcut})`}
+            >
+              {mode.label}
+            </button>
+          );
+        })}
+      </nav>
     </header>
   );
 }
@@ -113,8 +122,8 @@ function GitHubIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -129,8 +138,8 @@ function SunIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -157,8 +166,8 @@ function MoonIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
+      width="14"
+      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
