@@ -3,6 +3,8 @@
 import type { ChangeEvent, CSSProperties, KeyboardEvent, Ref } from "react";
 import { useCallback, useLayoutEffect, useRef } from "react";
 
+import { useMergedRefs } from "@/hooks/useMergedRefs";
+
 const INDENT_TOKEN = "  ";
 
 type EditorSelection = {
@@ -238,24 +240,7 @@ export function EditorPane({
 }: EditorPaneProps) {
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingSelectionRef = useRef<EditorSelection | null>(null);
-
-  const assignTextareaRef = useCallback(
-    (node: HTMLTextAreaElement | null) => {
-      internalTextareaRef.current = node;
-
-      if (!textareaRef) {
-        return;
-      }
-
-      if (typeof textareaRef === "function") {
-        textareaRef(node);
-        return;
-      }
-
-      textareaRef.current = node;
-    },
-    [textareaRef],
-  );
+  const assignTextareaRef = useMergedRefs(internalTextareaRef, textareaRef);
 
   const containerClassName = ["flex min-h-0 flex-1 flex-col", className]
     .filter(Boolean)

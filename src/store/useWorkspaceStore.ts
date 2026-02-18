@@ -215,7 +215,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         });
       },
 
-      setCurrentSessionId: (id: string) => set({ currentSessionId: id }),
+      setCurrentSessionId: (id: string) =>
+        set((state: WorkspaceState) =>
+          state.sessions[id] ? { currentSessionId: id } : state,
+        ),
 
       setMarkdown: (value: string) => {
         const { currentSessionId } = get();
@@ -231,6 +234,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
               [currentSessionId]: {
                 ...session,
                 content: value,
+                updatedAt: Date.now(),
               },
             },
           };

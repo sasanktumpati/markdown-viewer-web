@@ -2,7 +2,8 @@
 
 import { Command } from "cmdk";
 import { FilePlus, Moon, PanelLeft, Search, Sun, Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { useIsMac } from "@/hooks/usePlatform";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
@@ -14,14 +15,58 @@ type CommandPaletteProps = {
 
 const MODIFIER_DOUBLE_PRESS_MS = 350;
 
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "[href]",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+const getFocusableElements = (container: HTMLElement) =>
+  Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter((element) => {
+    if (
+      element.hasAttribute("disabled") ||
+      element.getAttribute("aria-hidden") === "true"
+    ) {
+      return false;
+    }
+
+    if (element.tabIndex < 0) {
+      return false;
+    }
+
+    return element.offsetParent !== null || element === document.activeElement;
+  });
+
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const modifierPressRef = useRef<
     { key: "Meta" | "Control"; at: number } | undefined
   >(undefined);
   const openRef = useRef(open);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     openRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      previouslyFocusedRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      return;
+    }
+
+    const previous = previouslyFocusedRef.current;
+    if (previous) {
+      previous.focus();
+      previouslyFocusedRef.current = null;
+    }
   }, [open]);
 
   useEffect(() => {
@@ -135,6 +180,8 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
   const alt = isMac ? "⌥" : "Alt+";
   const shift = isMac ? "⇧" : "Shift+";
   const newFileShortcut = `${alt}${shift}N`;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
   const sessions = useWorkspaceStore((state) => state.sessions);
   const sessionOrder = useWorkspaceStore((state) => state.sessionOrder);
@@ -178,6 +225,44 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
     runCommand(() => deleteSession(currentSessionId));
   };
 
+  const handleDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onOpenChange(false);
+      return;
+    }
+
+    if (event.key !== "Tab") {
+      return;
+    }
+
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+
+    const focusable = getFocusableElements(dialog);
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+      return;
+    }
+
+    if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]">
       <button
@@ -186,7 +271,17 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
         onClick={() => onOpenChange(false)}
         aria-label="Close command palette"
       />
-      <div className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={handleDialogKeyDown}
+        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl animate-in fade-in zoom-in-95 duration-100"
+      >
+        <h2 id={titleId} className="sr-only">
+          Command Palette
+        </h2>
         <Command className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground">
           <div
             className="flex items-center border-b px-3"
@@ -195,6 +290,8 @@ function CommandPaletteDialog({ onOpenChange }: CommandPaletteDialogProps) {
             <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
             <Command.Input
               placeholder="Type a command or search files..."
+              autoFocus
+              aria-label="Command search"
               className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>

@@ -72,6 +72,7 @@ export function useKeyboardShortcuts({
         !event.altKey &&
         !event.shiftKey &&
         !event.repeat &&
+        !isEditableElement(event.target) &&
         key === "b"
       ) {
         event.preventDefault();

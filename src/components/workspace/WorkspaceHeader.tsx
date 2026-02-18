@@ -96,7 +96,10 @@ export function WorkspaceHeader({
 
       <div className="hidden h-4 w-px bg-border sm:block" />
 
-      <nav className="flex overflow-hidden border border-border">
+      <nav
+        className="flex overflow-hidden border border-border"
+        aria-label="View mode"
+      >
         {viewOptions.map((mode) => {
           const isActive = mode.value === viewMode;
           return (
@@ -104,6 +107,7 @@ export function WorkspaceHeader({
               key={mode.value}
               type="button"
               onClick={() => onViewModeChange(mode.value)}
+              aria-pressed={isActive}
               className={`px-2 py-1 text-[11px] transition-colors ${
                 isActive
                   ? "bg-foreground text-background"

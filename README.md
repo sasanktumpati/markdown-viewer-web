@@ -6,12 +6,20 @@ https://md.built.systems
 
 ## Features
 
-- **Live Preview** - See your markdown rendered in real-time with 200ms debounce
+- **Live Preview** - See your markdown rendered in real-time with 90ms debounce
 - **Mermaid Support** - Render diagrams directly in markdown using mermaid syntax
 - **Syntax Highlighting** - Highlight code blocks in the markdown preview
 - **Flexible Views** - Switch between split, editor-only, or preview-only modes
 - **Resizable Panels** - Drag to adjust editor/preview sizes
 - **Persistent State** - Your content and preferences are saved in browser storage (IndexedDB with fallback)
+
+## Keyboard Shortcuts
+
+- **Command Palette** - `Cmd/Ctrl+K` (or double `Cmd/Ctrl`)
+- **New File** - `Alt+Shift+N`
+- **Toggle Sidebar** - `Cmd/Ctrl+B`
+- **View Modes** - `Alt+1` (Split), `Alt+2` (Editor), `Alt+3` (Preview)
+- **Preview Width Toggle** - `F` (Preview mode)
 
 
 ## Getting Started

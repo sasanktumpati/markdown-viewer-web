@@ -3,10 +3,10 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useRef } from "react";
 
-const MIN_SPLIT = 0.25;
-const MAX_SPLIT = 0.75;
-const MIN_PREVIEW_WIDTH = 0.4;
-const MAX_PREVIEW_WIDTH = 1;
+export const MIN_SPLIT_RATIO = 0.25;
+export const MAX_SPLIT_RATIO = 0.75;
+export const MIN_PREVIEW_WIDTH_RATIO = 0.4;
+export const MAX_PREVIEW_WIDTH_RATIO = 1;
 
 type DragType = "split" | "preview";
 
@@ -80,15 +80,18 @@ export function usePointerResize({
 
         if (dragType === "split") {
           const ratio = isMobile ? relativeY : relativeX;
-          const clamped = Math.min(Math.max(ratio, MIN_SPLIT), MAX_SPLIT);
+          const clamped = Math.min(
+            Math.max(ratio, MIN_SPLIT_RATIO),
+            MAX_SPLIT_RATIO,
+          );
           if (Math.abs(clamped - splitRatioRef.current) > 0.001) {
             splitRatioRef.current = clamped;
             onSplitRatioChange(clamped);
           }
         } else {
           const clamped = Math.min(
-            Math.max(relativeX, MIN_PREVIEW_WIDTH),
-            MAX_PREVIEW_WIDTH,
+            Math.max(relativeX, MIN_PREVIEW_WIDTH_RATIO),
+            MAX_PREVIEW_WIDTH_RATIO,
           );
           if (Math.abs(clamped - previewWidthRatioRef.current) > 0.001) {
             previewWidthRatioRef.current = clamped;
@@ -119,7 +122,7 @@ export function usePointerResize({
   ]);
 
   const startSplitResize = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
+    (event: ReactPointerEvent<HTMLElement>) => {
       event.preventDefault();
       dragTypeRef.current = "split";
     },
@@ -127,7 +130,7 @@ export function usePointerResize({
   );
 
   const startPreviewResize = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
+    (event: ReactPointerEvent<HTMLElement>) => {
       event.preventDefault();
       dragTypeRef.current = "preview";
     },

@@ -1,36 +1,21 @@
 "use client";
 
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { useEffect, useRef } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
+import { useCallback, useRef } from "react";
 
 import { EditorPane } from "@/components/workspace/EditorPane";
 import { PreviewPane } from "@/components/workspace/PreviewPane";
+import { MAX_SPLIT_RATIO, MIN_SPLIT_RATIO } from "@/hooks/usePointerResize";
+import { useSplitScrollSync } from "@/hooks/useSplitScrollSync";
 
-const getScrollProgress = (element: HTMLElement) => {
-  const maxScrollTop = element.scrollHeight - element.clientHeight;
-  if (maxScrollTop <= 0) {
-    return 0;
-  }
+const SPLIT_RATIO_KEYBOARD_STEP = 0.05;
 
-  return element.scrollTop / maxScrollTop;
-};
-
-const setScrollProgress = (element: HTMLElement, progress: number) => {
-  const maxScrollTop = element.scrollHeight - element.clientHeight;
-  if (maxScrollTop <= 0) {
-    if (element.scrollTop !== 0) {
-      element.scrollTop = 0;
-    }
-    return;
-  }
-
-  const nextScrollTop = Math.max(0, Math.min(1, progress)) * maxScrollTop;
-  if (Math.abs(element.scrollTop - nextScrollTop) <= 1) {
-    return;
-  }
-
-  element.scrollTop = nextScrollTop;
-};
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
 
 type SplitViewProps = {
   isMobile: boolean;
@@ -39,7 +24,8 @@ type SplitViewProps = {
   onMarkdownChange: (value: string) => void;
   previewHtml: string;
   isRendering: boolean;
-  onResizeHandleDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizeHandleDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onSplitRatioChange: (value: number) => void;
 };
 
 export function SplitView({
@@ -50,89 +36,41 @@ export function SplitView({
   previewHtml,
   isRendering,
   onResizeHandleDown,
+  onSplitRatioChange,
 }: SplitViewProps) {
   const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
-  const lastScrolledPaneRef = useRef<"editor" | "preview">("editor");
-  const syncSourceRef = useRef<"editor" | "preview" | null>(null);
-  const resetFrameRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    const editor = editorTextareaRef.current;
-    const preview = previewScrollRef.current;
+  useSplitScrollSync({
+    editorRef: editorTextareaRef,
+    previewRef: previewScrollRef,
+    previewHtml,
+  });
 
-    if (!editor || !preview) {
-      return;
-    }
+  const handleSplitResizeKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      const decreaseKeys = isMobile ? ["ArrowUp"] : ["ArrowLeft"];
+      const increaseKeys = isMobile ? ["ArrowDown"] : ["ArrowRight"];
 
-    const scheduleSyncUnlock = () => {
-      if (resetFrameRef.current !== null) {
-        window.cancelAnimationFrame(resetFrameRef.current);
-      }
+      let nextRatio = splitRatio;
 
-      resetFrameRef.current = window.requestAnimationFrame(() => {
-        syncSourceRef.current = null;
-        resetFrameRef.current = null;
-      });
-    };
-
-    const syncFromEditor = () => {
-      if (syncSourceRef.current === "preview") {
+      if (decreaseKeys.includes(event.key)) {
+        nextRatio = splitRatio - SPLIT_RATIO_KEYBOARD_STEP;
+      } else if (increaseKeys.includes(event.key)) {
+        nextRatio = splitRatio + SPLIT_RATIO_KEYBOARD_STEP;
+      } else if (event.key === "Home") {
+        nextRatio = MIN_SPLIT_RATIO;
+      } else if (event.key === "End") {
+        nextRatio = MAX_SPLIT_RATIO;
+      } else {
         return;
       }
 
-      lastScrolledPaneRef.current = "editor";
-      syncSourceRef.current = "editor";
-      setScrollProgress(preview, getScrollProgress(editor));
-      scheduleSyncUnlock();
-    };
-
-    const syncFromPreview = () => {
-      if (syncSourceRef.current === "editor") {
-        return;
-      }
-
-      lastScrolledPaneRef.current = "preview";
-      syncSourceRef.current = "preview";
-      setScrollProgress(editor, getScrollProgress(preview));
-      scheduleSyncUnlock();
-    };
-
-    editor.addEventListener("scroll", syncFromEditor, { passive: true });
-    preview.addEventListener("scroll", syncFromPreview, { passive: true });
-
-    return () => {
-      editor.removeEventListener("scroll", syncFromEditor);
-      preview.removeEventListener("scroll", syncFromPreview);
-      if (resetFrameRef.current !== null) {
-        window.cancelAnimationFrame(resetFrameRef.current);
-        resetFrameRef.current = null;
-      }
-      syncSourceRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const editor = editorTextareaRef.current;
-    const preview = previewScrollRef.current;
-
-    if (!editor || !preview) {
-      return;
-    }
-
-    if (previewHtml.trim().length === 0) {
-      setScrollProgress(editor, 0);
-      setScrollProgress(preview, 0);
-      return;
-    }
-
-    if (lastScrolledPaneRef.current === "preview") {
-      setScrollProgress(editor, getScrollProgress(preview));
-      return;
-    }
-
-    setScrollProgress(preview, getScrollProgress(editor));
-  }, [previewHtml]);
+      event.preventDefault();
+      onSplitRatioChange(clamp(nextRatio, MIN_SPLIT_RATIO, MAX_SPLIT_RATIO));
+    },
+    [isMobile, onSplitRatioChange, splitRatio],
+  );
 
   const containerStyle: CSSProperties = {
     flexDirection: isMobile ? "column" : "row",
@@ -184,9 +122,12 @@ export function SplitView({
         textareaRef={editorTextareaRef}
       />
 
-      <div
+      <button
+        type="button"
         onPointerDown={onResizeHandleDown}
-        className="relative select-none touch-none"
+        onKeyDown={handleSplitResizeKeyDown}
+        className="relative select-none touch-none border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Resize editor and preview panes"
         style={{
           flex: "0 0 auto",
           width: isMobile ? "100%" : "8px",
@@ -204,7 +145,7 @@ export function SplitView({
             transform: isMobile ? "translateY(-50%)" : "translateX(-50%)",
           }}
         />
-      </div>
+      </button>
 
       <PreviewPane
         html={previewHtml}

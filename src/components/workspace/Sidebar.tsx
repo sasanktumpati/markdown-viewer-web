@@ -158,6 +158,7 @@ export function Sidebar() {
                       <input
                         ref={editInputRef}
                         type="text"
+                        aria-label="Rename file"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         onBlur={handleRenameSave}

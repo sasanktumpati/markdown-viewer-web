@@ -90,7 +90,7 @@ This app targets large files. Follow these rules:
 3. Preserve current shortcut behavior:
    - `Cmd/Ctrl+K`: command palette
    - double `Cmd`/`Ctrl`: open palette
-   - `Cmd/Ctrl+N`: new file
+   - `Alt+Shift+N`: new file (browser-safe)
    - `Cmd/Ctrl+B`: sidebar toggle
    - `Alt+1/2/3`: view mode switch
    - `F`: preview width toggle (preview mode)
@@ -144,4 +144,3 @@ When making changes:
 
 - Next.js build may print `baseline-browser-mapping` staleness warnings.
 - These are currently non-blocking if lint/build pass.
-

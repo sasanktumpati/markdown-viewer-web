@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 
 import { CommandPalette } from "@/components/workspace/CommandPalette";
@@ -11,7 +11,11 @@ import { SplitView } from "@/components/workspace/SplitView";
 import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useMarkdownRenderer } from "@/hooks/useMarkdownRenderer";
-import { usePointerResize } from "@/hooks/usePointerResize";
+import {
+  MAX_PREVIEW_WIDTH_RATIO,
+  MIN_PREVIEW_WIDTH_RATIO,
+  usePointerResize,
+} from "@/hooks/usePointerResize";
 import {
   hasPersistedStateKey,
   WORKSPACE_STORAGE_DB_NAME,
@@ -23,6 +27,10 @@ const MOBILE_MIN_HEIGHT = "calc(100vh - 180px)";
 const DESKTOP_MIN_HEIGHT = "65vh";
 const PREVIEW_MIN_WIDTH = "280px";
 const PREVIEW_MAX_WIDTH = "960px";
+const PREVIEW_WIDTH_KEYBOARD_STEP = 0.05;
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
 
 export default function MarkdownPreview() {
   const markdown = useWorkspaceStore(
@@ -206,6 +214,29 @@ export default function MarkdownPreview() {
     setIsDarkMode(!isDarkMode);
   };
 
+  const handlePreviewResizeKeyDown = (
+    event: ReactKeyboardEvent<HTMLElement>,
+  ) => {
+    let nextRatio = previewWidthRatio;
+
+    if (event.key === "ArrowLeft") {
+      nextRatio = previewWidthRatio - PREVIEW_WIDTH_KEYBOARD_STEP;
+    } else if (event.key === "ArrowRight") {
+      nextRatio = previewWidthRatio + PREVIEW_WIDTH_KEYBOARD_STEP;
+    } else if (event.key === "Home") {
+      nextRatio = MIN_PREVIEW_WIDTH_RATIO;
+    } else if (event.key === "End") {
+      nextRatio = MAX_PREVIEW_WIDTH_RATIO;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    setPreviewWidthRatio(
+      clamp(nextRatio, MIN_PREVIEW_WIDTH_RATIO, MAX_PREVIEW_WIDTH_RATIO),
+    );
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
       <Sidebar />
@@ -237,6 +268,7 @@ export default function MarkdownPreview() {
               previewHtml={fallbackHtml}
               isRendering={isRendering}
               onResizeHandleDown={startSplitResize}
+              onSplitRatioChange={setSplitRatio}
             />
           )}
 
@@ -262,6 +294,8 @@ export default function MarkdownPreview() {
                 actions={previewActions}
                 showResizeHandle={!isPreviewFullWidth && !isMobile}
                 onResizeHandleDown={startPreviewResize}
+                onResizeHandleKeyDown={handlePreviewResizeKeyDown}
+                resizeHandleLabel="Resize preview width"
               />
             </div>
           )}

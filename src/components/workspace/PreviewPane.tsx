@@ -2,11 +2,13 @@
 
 import type {
   CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
   PointerEvent as ReactPointerEvent,
   Ref,
 } from "react";
-import { useCallback } from "react";
+
+import { useMergedRefs } from "@/hooks/useMergedRefs";
 
 type PreviewPaneProps = {
   html: string;
@@ -15,8 +17,10 @@ type PreviewPaneProps = {
   className?: string;
   actions?: ReactNode;
   showResizeHandle?: boolean;
-  onResizeHandleDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizeHandleDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onResizeHandleKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
   contentRef?: Ref<HTMLDivElement>;
+  resizeHandleLabel?: string;
 };
 
 export function PreviewPane({
@@ -27,23 +31,11 @@ export function PreviewPane({
   actions,
   showResizeHandle,
   onResizeHandleDown,
+  onResizeHandleKeyDown,
   contentRef,
+  resizeHandleLabel,
 }: PreviewPaneProps) {
-  const assignContentRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!contentRef) {
-        return;
-      }
-
-      if (typeof contentRef === "function") {
-        contentRef(node);
-        return;
-      }
-
-      contentRef.current = node;
-    },
-    [contentRef],
-  );
+  const assignContentRef = useMergedRefs(contentRef);
 
   const containerClassName = [
     "flex min-h-0 flex-1 flex-col",
@@ -73,12 +65,15 @@ export function PreviewPane({
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {showResizeHandle && (
-        <div
+        <button
+          type="button"
           onPointerDown={onResizeHandleDown}
-          className="absolute inset-y-0 right-0 w-2 cursor-col-resize select-none touch-none"
+          onKeyDown={onResizeHandleKeyDown}
+          className="absolute inset-y-0 right-0 w-2 cursor-col-resize select-none touch-none border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={resizeHandleLabel}
         >
           <span className="absolute inset-y-0 left-1/2 -ml-px w-px bg-border" />
-        </div>
+        </button>
       )}
     </section>
   );

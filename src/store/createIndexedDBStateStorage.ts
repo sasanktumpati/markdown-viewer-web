@@ -13,6 +13,10 @@ type IndexedDBStorageOptions = {
 };
 
 type IdleHandle = number;
+type PendingWrite = {
+  value: string;
+  version: number;
+};
 
 const DEFAULT_FLUSH_DELAY = 200;
 
@@ -117,10 +121,11 @@ export function createIndexedDBStateStorage(
     return fallbackStorage;
   }
 
-  const pendingWrites = new Map<string, string>();
+  const pendingWrites = new Map<string, PendingWrite>();
   let idleHandle: IdleHandle | null = null;
   let timeoutHandle: number | null = null;
-  const pendingResolvers = new Set<() => void>();
+  const latestVersionByKey = new Map<string, number>();
+  const pendingResolversByKey = new Map<string, Map<number, Set<() => void>>>();
   let databasePromise: Promise<IDBDatabase> | null = null;
 
   const getDatabase = () => {
@@ -147,11 +152,53 @@ export function createIndexedDBStateStorage(
     timeoutHandle = null;
   };
 
-  const resolvePending = () => {
-    pendingResolvers.forEach((resolve) => {
-      resolve();
-    });
-    pendingResolvers.clear();
+  const getNextVersion = (name: string) => {
+    const nextVersion = (latestVersionByKey.get(name) ?? 0) + 1;
+    latestVersionByKey.set(name, nextVersion);
+    return nextVersion;
+  };
+
+  const addPendingResolver = (
+    name: string,
+    version: number,
+    resolve: () => void,
+  ) => {
+    const byVersion = pendingResolversByKey.get(name) ?? new Map();
+    const resolvers = byVersion.get(version) ?? new Set<() => void>();
+    resolvers.add(resolve);
+    byVersion.set(version, resolvers);
+    pendingResolversByKey.set(name, byVersion);
+  };
+
+  const resolvePendingUpToVersion = (name: string, version: number) => {
+    const byVersion = pendingResolversByKey.get(name);
+    if (!byVersion) {
+      return;
+    }
+
+    for (const [currentVersion, resolvers] of Array.from(byVersion.entries())) {
+      if (currentVersion > version) {
+        continue;
+      }
+
+      resolvers.forEach((resolve) => {
+        resolve();
+      });
+      byVersion.delete(currentVersion);
+    }
+
+    if (byVersion.size === 0) {
+      pendingResolversByKey.delete(name);
+    }
+  };
+
+  const resolveAllPending = () => {
+    for (const [name, byVersion] of Array.from(
+      pendingResolversByKey.entries(),
+    )) {
+      const highestVersion = Math.max(...Array.from(byVersion.keys()), 0);
+      resolvePendingUpToVersion(name, highestVersion);
+    }
   };
 
   const flush = async () => {
@@ -159,7 +206,7 @@ export function createIndexedDBStateStorage(
     cancelTimeout();
 
     if (!pendingWrites.size) {
-      resolvePending();
+      resolveAllPending();
       return;
     }
 
@@ -171,8 +218,8 @@ export function createIndexedDBStateStorage(
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction(storeName, "readwrite");
         const store = transaction.objectStore(storeName);
-        for (const [name, value] of writes) {
-          store.put(value, name);
+        for (const [name, pendingWrite] of writes) {
+          store.put(pendingWrite.value, name);
         }
 
         transaction.oncomplete = () => resolve();
@@ -182,10 +229,14 @@ export function createIndexedDBStateStorage(
     } catch (error) {
       console.error("Persisted IndexedDB flush failed, using fallback", error);
       await Promise.all(
-        writes.map(([name, value]) => fallbackStorage.setItem(name, value)),
+        writes.map(([name, pendingWrite]) =>
+          fallbackStorage.setItem(name, pendingWrite.value),
+        ),
       );
     } finally {
-      resolvePending();
+      writes.forEach(([name, pendingWrite]) => {
+        resolvePendingUpToVersion(name, pendingWrite.version);
+      });
     }
   };
 
@@ -235,7 +286,7 @@ export function createIndexedDBStateStorage(
     getItem: async (name) => {
       const pending = pendingWrites.get(name);
       if (pending !== undefined) {
-        return pending;
+        return pending.value;
       }
 
       try {
@@ -250,20 +301,29 @@ export function createIndexedDBStateStorage(
 
       const fallbackValue = await fallbackStorage.getItem(name);
       if (fallbackValue !== null) {
-        pendingWrites.set(name, fallbackValue);
+        const version = getNextVersion(name);
+        pendingWrites.set(name, { value: fallbackValue, version });
         scheduleFlush();
       }
       return fallbackValue;
     },
     setItem: (name, value) => {
-      pendingWrites.set(name, value);
+      const version = getNextVersion(name);
+      pendingWrites.set(name, { value, version });
       scheduleFlush();
       return new Promise<void>((resolve) => {
-        pendingResolvers.add(resolve);
+        addPendingResolver(name, version, resolve);
       });
     },
     removeItem: async (name) => {
-      pendingWrites.delete(name);
+      const hadPendingWrite = pendingWrites.delete(name);
+      const latestVersion = latestVersionByKey.get(name) ?? 0;
+      resolvePendingUpToVersion(name, latestVersion);
+
+      if (hadPendingWrite && pendingWrites.size === 0) {
+        cancelIdleCallback();
+        cancelTimeout();
+      }
 
       try {
         const database = await getDatabase();
