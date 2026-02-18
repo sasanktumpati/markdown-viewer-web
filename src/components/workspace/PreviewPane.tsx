@@ -65,7 +65,6 @@ export function PreviewPane({
       <div
         ref={assignContentRef}
         className="prose prose-neutral prose-sm max-w-none flex-1 overflow-auto px-3 py-3 leading-relaxed prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-pre:bg-muted sm:prose-base sm:px-4 sm:py-4"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: HTML is sanitized in useMarkdownRenderer
         dangerouslySetInnerHTML={{ __html: html }}
       />
       {showResizeHandle && (

@@ -50,6 +50,18 @@ type WorkspaceState = {
   setIsDarkMode: (value: boolean) => void;
 };
 
+type RehydratedWorkspaceState = {
+  sessions?: Record<string, Session>;
+  sessionOrder?: string[];
+  currentSessionId?: string;
+  isSidebarOpen?: boolean;
+  viewMode?: ViewMode;
+  splitRatio?: number;
+  previewWidthRatio?: number;
+  isDarkMode?: boolean;
+  markdown?: string;
+};
+
 export const STORAGE_KEY = "markdown-workspace";
 
 const fallbackStorage = createDeferredStateStorage({ flushDelayMs: 200 });
@@ -264,67 +276,68 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         previewWidthRatio: state.previewWidthRatio,
         isDarkMode: state.isDarkMode,
       }),
-      // biome-ignore lint/suspicious/noExplicitAny: state is untyped during rehydration
-      onRehydrateStorage: () => (state: any) => {
+      onRehydrateStorage: () => (state) => {
+        const rehydrated = state as RehydratedWorkspaceState | undefined;
         // Migration logic for old state
-        if (state && typeof state.markdown === "string") {
+        if (rehydrated && typeof rehydrated.markdown === "string") {
           const newId = nanoid();
-          state.sessions = {
+          rehydrated.sessions = {
             [newId]: {
               id: newId,
               name: "Recovered Session",
-              content: state.markdown,
+              content: rehydrated.markdown,
               createdAt: Date.now(),
               updatedAt: Date.now(),
             },
           };
-          state.sessionOrder = [newId];
-          state.currentSessionId = newId;
-          delete state.markdown;
+          rehydrated.sessionOrder = [newId];
+          rehydrated.currentSessionId = newId;
+          delete rehydrated.markdown;
         }
         // Ensure we always have at least one session
         if (
-          state &&
-          (!state.sessions || Object.keys(state.sessions).length === 0)
+          rehydrated &&
+          (!rehydrated.sessions ||
+            Object.keys(rehydrated.sessions).length === 0)
         ) {
           const newId = nanoid();
-          state.sessions = {
+          rehydrated.sessions = {
             [newId]: createSession(newId),
           };
-          state.sessionOrder = [newId];
-          state.currentSessionId = newId;
+          rehydrated.sessionOrder = [newId];
+          rehydrated.currentSessionId = newId;
         }
 
-        if (state?.sessions) {
-          const sessionIds = Object.keys(state.sessions);
-          const existingOrder = Array.isArray(state.sessionOrder)
-            ? state.sessionOrder.filter(
+        if (rehydrated?.sessions) {
+          const sessionIds = Object.keys(rehydrated.sessions);
+          const existingOrder = Array.isArray(rehydrated.sessionOrder)
+            ? rehydrated.sessionOrder.filter(
                 (sessionId: string) => typeof sessionId === "string",
               )
             : [];
           const filteredOrder = existingOrder.filter((sessionId: string) =>
             sessionIds.includes(sessionId),
           );
-          const missingIds = buildSessionOrder(state.sessions).filter(
+          const missingIds = buildSessionOrder(rehydrated.sessions).filter(
             (sessionId) => !filteredOrder.includes(sessionId),
           );
-          state.sessionOrder = [...filteredOrder, ...missingIds];
+          rehydrated.sessionOrder = [...filteredOrder, ...missingIds];
 
-          if (state.sessionOrder.length === 0) {
+          if (rehydrated.sessionOrder.length === 0) {
             const newId = nanoid();
-            state.sessions = {
+            rehydrated.sessions = {
               [newId]: createSession(newId),
             };
-            state.sessionOrder = [newId];
-            state.currentSessionId = newId;
+            rehydrated.sessionOrder = [newId];
+            rehydrated.currentSessionId = newId;
             return;
           }
 
           if (
-            !state.currentSessionId ||
-            !state.sessions[state.currentSessionId]
+            !rehydrated.currentSessionId ||
+            !rehydrated.sessions[rehydrated.currentSessionId]
           ) {
-            state.currentSessionId = state.sessionOrder[0];
+            rehydrated.currentSessionId = rehydrated.sessionOrder[0];
           }
         }
       },
