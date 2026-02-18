@@ -67,7 +67,13 @@ export function useKeyboardShortcuts({
       }
 
       // Toggle Sidebar: Cmd/Ctrl+B
-      if (hasModifier && key === "b") {
+      if (
+        hasModifier &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.repeat &&
+        key === "b"
+      ) {
         event.preventDefault();
         const state = useWorkspaceStore.getState();
         state.setSidebarOpen(!state.isSidebarOpen);
@@ -79,6 +85,7 @@ export function useKeyboardShortcuts({
         key === "n" &&
         event.altKey &&
         event.shiftKey &&
+        !event.repeat &&
         !hasModifier &&
         !isEditableElement(event.target)
       ) {

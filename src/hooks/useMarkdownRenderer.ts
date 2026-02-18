@@ -2,7 +2,14 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
-type MarkdownRenderer = (markdown: string) => Promise<string>;
+type MarkdownRendererOptions = {
+  isDarkMode?: boolean;
+};
+
+type MarkdownRenderer = (
+  markdown: string,
+  options?: MarkdownRendererOptions,
+) => Promise<string>;
 type SanitizeSchema = import("hast-util-sanitize").Schema;
 
 let rendererPromise: Promise<MarkdownRenderer> | null = null;
@@ -12,6 +19,7 @@ const FALLBACK_ERROR_HTML =
 
 const FALLBACK_EMPTY_HTML =
   '<p class="text-muted-foreground">Start typing to see a formatted preview.</p>';
+const MARKDOWN_RENDER_DEBOUNCE_MS = 90;
 
 const MERMAID_CODE_BLOCK_SELECTOR = "pre > code.language-mermaid";
 const HIGHLIGHT_CLASS_PATTERN = /^(language-[0-9a-z+-]+|hljs(?:-[\w-]+)?)$/i;
@@ -42,7 +50,7 @@ const createSanitizeSchema = (schema: SanitizeSchema): SanitizeSchema => {
   };
 };
 
-const isDarkMode = () =>
+const isDocumentInDarkMode = () =>
   typeof document !== "undefined" &&
   document.documentElement.classList.contains("dark");
 
@@ -73,6 +81,21 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
 
   const DOMPurify = domPurifyModule.default ?? domPurifyModule;
   const markdownSanitizeSchema = createSanitizeSchema(defaultSchema);
+  let currentMermaidTheme: "default" | "dark" | null = null;
+
+  const applyMermaidTheme = (theme: "default" | "dark") => {
+    if (currentMermaidTheme === theme) {
+      return;
+    }
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme,
+      securityLevel: "strict",
+    });
+
+    currentMermaidTheme = theme;
+  };
 
   const processor = unified()
     .use(remarkParse)
@@ -83,59 +106,51 @@ async function createMarkdownRenderer(): Promise<MarkdownRenderer> {
     .use(rehypeSanitize, markdownSanitizeSchema)
     .use(rehypeStringify);
 
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: isDarkMode() ? "dark" : "default",
-    securityLevel: "strict",
-  });
-
-  return async (markdown: string) => {
-    const dark = isDarkMode();
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: dark ? "dark" : "default",
-      securityLevel: "strict",
-    });
+  return async (markdown: string, options?: MarkdownRendererOptions) => {
+    const darkModeEnabled = options?.isDarkMode ?? isDocumentInDarkMode();
+    applyMermaidTheme(darkModeEnabled ? "dark" : "default");
 
     const renderedFile = await processor.process(markdown);
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = String(renderedFile);
 
-    const codeBlocks = Array.from(
-      tempDiv.querySelectorAll<HTMLElement>(MERMAID_CODE_BLOCK_SELECTOR),
-    );
+    if (markdown.includes("```mermaid")) {
+      const codeBlocks = Array.from(
+        tempDiv.querySelectorAll<HTMLElement>(MERMAID_CODE_BLOCK_SELECTOR),
+      );
 
-    await Promise.all(
-      codeBlocks.map(async (codeBlock, index) => {
-        const mermaidCode = codeBlock.textContent?.trim();
-        if (!mermaidCode) {
-          return;
-        }
-
-        try {
-          const { svg } = await mermaid.render(
-            `mermaid-${index}-${uniqueId()}`,
-            mermaidCode,
-          );
-          const sanitizedSvg = DOMPurify.sanitize(svg, {
-            USE_PROFILES: { svg: true, svgFilters: true },
-            ADD_TAGS: ["style", "foreignObject"],
-          });
-
-          const pre = codeBlock.parentElement;
-          if (!pre) {
+      await Promise.all(
+        codeBlocks.map(async (codeBlock, index) => {
+          const mermaidCode = codeBlock.textContent?.trim();
+          if (!mermaidCode) {
             return;
           }
 
-          const wrapper = document.createElement("div");
-          wrapper.className = "mermaid-diagram";
-          wrapper.innerHTML = sanitizedSvg;
-          pre.replaceWith(wrapper);
-        } catch (error) {
-          console.error("Mermaid rendering error:", error);
-        }
-      }),
-    );
+          try {
+            const { svg } = await mermaid.render(
+              `mermaid-${index}-${uniqueId()}`,
+              mermaidCode,
+            );
+            const sanitizedSvg = DOMPurify.sanitize(svg, {
+              USE_PROFILES: { svg: true, svgFilters: true },
+              ADD_TAGS: ["style", "foreignObject"],
+            });
+
+            const pre = codeBlock.parentElement;
+            if (!pre) {
+              return;
+            }
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "mermaid-diagram";
+            wrapper.innerHTML = sanitizedSvg;
+            pre.replaceWith(wrapper);
+          } catch (error) {
+            console.error("Mermaid rendering error:", error);
+          }
+        }),
+      );
+    }
 
     return DOMPurify.sanitize(tempDiv.innerHTML, {
       USE_PROFILES: { html: true, svg: true, svgFilters: true },
@@ -157,7 +172,10 @@ type RenderState = {
   isRendering: boolean;
 };
 
-export function useMarkdownRenderer(markdown: string): RenderState & {
+export function useMarkdownRenderer(
+  markdown: string,
+  isDarkMode = false,
+): RenderState & {
   fallbackHtml: string;
 } {
   const deferredMarkdown = useDeferredValue(markdown);
@@ -186,7 +204,7 @@ export function useMarkdownRenderer(markdown: string): RenderState & {
     const render = async () => {
       try {
         const renderer = await getMarkdownRenderer();
-        const html = await renderer(trimmed);
+        const html = await renderer(deferredMarkdown, { isDarkMode });
         if (cancelled) {
           return;
         }
@@ -211,12 +229,15 @@ export function useMarkdownRenderer(markdown: string): RenderState & {
       }
     };
 
-    render();
+    const timeoutId = window.setTimeout(() => {
+      void render();
+    }, MARKDOWN_RENDER_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
-  }, [deferredMarkdown]);
+  }, [deferredMarkdown, isDarkMode]);
 
   const fallbackHtml = useMemo(
     () => state.html || FALLBACK_EMPTY_HTML,

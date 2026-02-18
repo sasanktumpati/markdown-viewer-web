@@ -53,7 +53,10 @@ export default function MarkdownPreview() {
   const setSidebarOpen = useWorkspaceStore((state) => state.setSidebarOpen);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
-  const { fallbackHtml, isRendering } = useMarkdownRenderer(markdown);
+  const { fallbackHtml, isRendering } = useMarkdownRenderer(
+    markdown,
+    isDarkMode,
+  );
 
   const {
     containerRef,
